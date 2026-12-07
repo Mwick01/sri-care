@@ -11,6 +11,15 @@ Public API prefix: `/api/v1`. NGINX removes the prefix. Protected routes will us
 | Provisioning (internal) | POST /provisioning/activate, /provisioning/deactivate; GET /provisioning/status/{id} |
 | Payment mock | POST /gateway/transactions (internal); GET /gateway/transactions/{ref} (internal); GET and POST /gateway/checkout/{ref} (public via NGINX) |
 
-Phase 1 exposes only health checks. All business routes are planned, not functional yet.
+Phase 2 implements the Customer and Provisioning business routes. Billing, payment and notification business routes remain planned.
 
-Event envelope: `event_id` (UUID), `event_type`, `version` (1), `source`, `timestamp` (UTC ISO-8601), `customer_id` and `data` (object). RabbitMQ topic exchange `sricare.events`. Queues `email.queue`, `sms.queue`, `push.queue`; email excludes activation/deactivation events. Dead-letter exchange `sricare.dlx` routes to `notifications.dead`. OTPs are not published to the shared business exchange. Consumer implementation, acknowledgements, persistent messages and bounded retry behavior will be implemented in a later phase.
+Event envelope: `event_id` (UUID), `event_type`, `version` (1), `source`, `timestamp` (UTC ISO-8601), `customer_id` and `data` (object). RabbitMQ topic exchange `sricare.events`. Queues `email.queue`, `sms.queue`, `push.queue`; email excludes activation/deactivation events. Dead-letter exchange `sricare.dlx` routes to `notifications.dead`. OTPs are not published to the shared business exchange. Customer service publishes persistent messages with publisher confirms and bounded connection timeouts after committing service changes. Consumer implementation and retry behavior remain planned.
+
+## Phase 2 payloads
+
+- OTP request: `mobile_number`. OTP verification: `mobile_number`, `otp` (six-character string). Registration verification returns `verification_token`.
+- Registration: `mobile_number`, `verification_token`, `password`. Login: `mobile_number`, `password`. Password reset: `mobile_number`, `otp`, `new_password`. Password change: `current_password`, `new_password` (authenticated).
+- JWT: HS256, issuer `sri-care`, audience `sri-care-api`, customer ID as string `sub`, session version `ver`, `iat`, `exp`. Other services must validate the token and check session version via the private Customer API.
+- Internal `GET /internal/customers/{cid}` requires `X-Internal-API-Key`. Internal `GET /internal/session` requires that header plus bearer JWT. Neither is exposed by NGINX.
+- `POST /subscriptions/{subscription_id}/reconcile` checks an unconfirmed provisioning request.
+- OTP simulated SMS is sent directly to Mailpit using a fictional `@sms.example.test` address, never via shared events.
