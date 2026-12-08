@@ -13,7 +13,7 @@ SECRET = os.environ['JWT_SECRET']
 INTERNAL_KEY = os.environ['INTERNAL_API_KEY']
 ISSUER = 'sri-care'
 AUDIENCE = 'sri-care-api'
-ACCESS_SECONDS = 3600
+ACCESS_SECONDS = 300
 hasher = PasswordHasher()
 
 def password_hash(password):
