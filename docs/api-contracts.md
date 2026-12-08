@@ -33,3 +33,12 @@ Event envelope: `event_id` (UUID), `event_type`, `version` (1), `source`, `times
 - Callback accepts `gateway_ref`, requires the internal key, and independently queries the mock gateway. Status lookup reconciles a pending transaction if callback delivery was interrupted. All customer billing/payment reads validate the JWT and current session via the Customer Service.
 - Payment success event data includes `bill_id`, `amount`, `currency`, `transaction_ref`. Bill generation and reminder data include `bill_id`, `amount`, `currency`, `due_date`. Reminder data also has `days_past_due` (negative before due date).
 - Operator-only billing jobs run using `python -m app.jobs` inside the billing container; no public administrative endpoint. See PHASE-3.md.
+
+## Phase 4 notifications
+
+- `GET /notifications?limit=100` (1–500) returns a JSON list of owned notification records: `notification_id`, `event_id`, `event_type`, `channel`, `message`, `status`, `attempts`, `created_at`, `sent_at`. The service verifies JWT and session using the same mechanism as Billing. Recipient addresses are not returned to clients.
+- Three separate consumer threads and AMQP connections (one per queue) use manual acknowledgements and prefetch 1. Transient delivery errors are retried up to three attempts, persisted in the service database. Exhausted or malformed messages are rejected to the configured dead-letter queue. On database failure the connection closes and unacknowledged messages are requeued; workers reconnect.
+- The unique `(event_id, channel)` constraint and terminal-status checks suppress normal redeliveries in the single-instance prototype. SMTP and database commit are not atomic; a crash after sending but before recording success can result in duplicate email. No exactly-once guarantee or production multi-instance delivery claim is made.
+- Email uses Mailpit SMTP. SMS and push are simulated by successful persisted delivery records; history is the local push inbox. Missing email/mobile or unknown customer records are SKIPPED. Channel preferences and external push tokens are not modeled.
+- `python -m app.notify_issue --customer 1 --description "Demo network maintenance"` inside Customer Service publishes a `service.issue` event with `data.description`. Not a public API.
+- Health endpoint reports each worker's connection status separately from DB health. Best-effort messages can be lost during publisher failures; queued reminders may become stale after payment, so wording directs customers to check current status.
