@@ -145,7 +145,7 @@ services:
       - "127.0.0.1:${GATEWAY_PORT:-8080}:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./nginx/index.html:/usr/share/nginx/html/index.html:ro
+      - ./frontend/dist:/usr/share/nginx/html:ro
     depends_on:
       customer-service:
         condition: service_healthy

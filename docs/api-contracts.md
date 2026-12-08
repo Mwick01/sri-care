@@ -42,3 +42,7 @@ Event envelope: `event_id` (UUID), `event_type`, `version` (1), `source`, `times
 - Email uses Mailpit SMTP. SMS and push are simulated by successful persisted delivery records; history is the local push inbox. Missing email/mobile or unknown customer records are SKIPPED. Channel preferences and external push tokens are not modeled.
 - `python -m app.notify_issue --customer 1 --description "Demo network maintenance"` inside Customer Service publishes a `service.issue` event with `data.description`. Not a public API.
 - Health endpoint reports each worker's connection status separately from DB health. Best-effort messages can be lost during publisher failures; queued reminders may become stale after payment, so wording directs customers to check current status.
+
+## Phase 5 web client
+
+React uses same-origin `/api/v1` requests through NGINX, with JWT bearer authentication. The tab's sessionStorage retains the JWT and selected screen across the hosted checkout navigation; logout clears both. The checkout route stays on the NGINX gateway, and returning from checkout reloads owned bills and payments. Pending payment status and unconfirmed provisioning operations can be reconciled via the existing endpoints. No new service endpoints were added.
