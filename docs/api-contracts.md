@@ -23,3 +23,13 @@ Event envelope: `event_id` (UUID), `event_type`, `version` (1), `source`, `times
 - Internal `GET /internal/customers/{cid}` requires `X-Internal-API-Key`. Internal `GET /internal/session` requires that header plus bearer JWT. Neither is exposed by NGINX.
 - `POST /subscriptions/{subscription_id}/reconcile` checks an unconfirmed provisioning request.
 - OTP simulated SMS is sent directly to Mailpit using a fictional `@sms.example.test` address, never via shared events.
+
+## Phase 3 billing and payment payloads
+
+- Billing routes now implemented. `GET /bills/current` returns latest bill or null; history returns all owned bills, latest first. Monetary values may be serialized as decimal strings.
+- `POST /payments/initiate` accepts `{ "bill_id": 3 }`; returns `payment_id`, `transaction_ref`, `status`, `amount`, `checkout_url`. A pending attempt is reused. Paid bills return 409.
+- Mock gateway transaction creation accepts `transaction_ref`, `amount` (decimal string), `currency` (`LKR`). Creation and verification require `X-Internal-API-Key`.
+- Hosted checkout GET and POST use `/gateway/checkout/{gateway_ref}`. POST takes query parameter `outcome=SUCCESS|FAILED|CANCELLED`. Terminal results cannot change. Checkout is fictional and collects no card data.
+- Callback accepts `gateway_ref`, requires the internal key, and independently queries the mock gateway. Status lookup reconciles a pending transaction if callback delivery was interrupted. All customer billing/payment reads validate the JWT and current session via the Customer Service.
+- Payment success event data includes `bill_id`, `amount`, `currency`, `transaction_ref`. Bill generation and reminder data include `bill_id`, `amount`, `currency`, `due_date`. Reminder data also has `days_past_due` (negative before due date).
+- Operator-only billing jobs run using `python -m app.jobs` inside the billing container; no public administrative endpoint. See PHASE-3.md.
